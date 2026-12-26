@@ -6,6 +6,17 @@ All notable changes to `tilttek/play-log` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.2.1-alpha - 2026-12-26
+
+### Security
+
+- Requires `tilttek/game-catalog` 0.1.1-alpha, its latest security release; earlier versions are no longer accepted.
+
+### Fixed
+
+- The documentation keeps an activity journal in line with a play at every event: its recipe missed a correction of the
+  game that keeps the same members, and a member taken off a play, then linked again.
+
 ## 0.2.0-alpha - 2026-12-18
 
 A correction naming a member who declined their seat is refused, and a store reads
