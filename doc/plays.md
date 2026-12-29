@@ -59,12 +59,18 @@ A member's seat counts for them only once it is confirmed. The log sets the conf
 
 - the seat of the member who records the play is confirmed at once;
 - the seat of another member is confirmed when the application's `Contract\PlayerConsent` says that member agreed
-  beforehand to be linked to the plays of the member who records it, and waits for them otherwise;
+  beforehand to be linked to the plays the member who records it logs in that group, or in none, and waits for them
+  otherwise;
 - a correction keeps the seats confirmed before, and treats a member it adds as on recording;
+- a correction that gives the play to a group, or to another one, treats every member as on recording: a seat confirmed
+  before waits again, unless the member agreed beforehand to that group, since it would read their name. Taking the
+  group away keeps the seats confirmed;
 - a correction never names a member who declined their seat of the play, whatever the consent: it is refused until
   that member lifts their refusal.
 
-`PlayLog::confirm()` confirms the member's own seat; confirming it again changes nothing. `PlayLog::decline()` makes
+`PlayLog::confirm()` confirms the member's own seat; confirming it again changes nothing. Give it the version of the play
+the member was shown, `Play::$version`: a play changed since, which another group may read, raises `PlayConflict` and the
+seat keeps waiting. Without a version, the play is confirmed as it is kept. `PlayLog::decline()` makes
 it anonymous, whether it was confirmed or not: its score and its win stay, so that the play still reads the same, and
 it no longer counts for the member. The play keeps the member in `Play::$declined`, the correction's own list never
 read, so that the member who recorded it cannot link them again. `PlayLog::lift()` is the member's own way back: their

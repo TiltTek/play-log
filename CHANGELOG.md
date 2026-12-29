@@ -6,6 +6,32 @@ All notable changes to `tilttek/play-log` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.3.0-alpha - 2026-12-29
+
+The [upgrade notes](UPGRADE.md) give the steps.
+
+### Security
+
+- A correction could give a play its members had confirmed to another group, which then read their names without their
+  agreement. `PlayLog::correct()` now makes these seats wait again when the play goes from no group to a group, or from
+  one group to another: the observer is told `SeatPending` and `SeatUnlinked`, and the play counts for the member again
+  once they confirm. The seat of the member who recorded the play, and those `PlayerConsent` allows for the new group,
+  stay confirmed. A play already moved to another group stays as it is.
+- `PlayLog::confirm()` takes the version of the play the member was shown, and raises `PlayConflict` when the play is no
+  longer at it: a confirmation could hold for a group given to the play after the member read it.
+- An agreement given beforehand held for every group: a member who accepted the plays of one group was named to any
+  other. It now holds for the group `PlayerConsent` is asked about.
+
+### Changed
+
+- **Breaking:** `Contract\PlayerConsent::allows()` takes a third argument, `?string $group`: the group of the play, or
+  null when it has none. `PlayLog` gives it when it records a play and at each correction.
+
+### Fixed
+
+- The documentation keeps one play when `tilttek/game-night` sends the same one twice: its adapter reads
+  `PlayedGame::$id`, new in 0.2.0-alpha.
+
 ## 0.2.1-alpha - 2026-12-26
 
 ### Security

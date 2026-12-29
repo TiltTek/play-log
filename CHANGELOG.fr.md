@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=dd7d5326fcd4c8df91589fc57895c9c65fb3b9f4081e043964462f77af16352e -->
+<!-- phil-dev source-sha256=fe821a4403078f01ec72b08e4d98a2ddae02b5d2785bb0d252c8f94c1b5bddbc -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,33 @@
 Tous les changements notables de `tilttek/play-log` seront consignés dans ce fichier.
 
 Les mises à jour devraient suivre les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.3.0-alpha - 2026-12-29
+
+Les [notes de mise à niveau](UPGRADE.fr.md) donnent les étapes.
+
+### Sécurité
+
+- Une correction pouvait donner à un autre groupe une partie que ses membres avaient confirmée, et ce groupe lisait
+  alors leurs noms sans leur accord. `PlayLog::correct()` remet maintenant ces places en attente quand la partie passe
+  de sans groupe à un groupe, ou d'un groupe à un autre : l'observateur reçoit `SeatPending` et `SeatUnlinked`, et la
+  partie compte de nouveau pour le membre dès qu'il confirme. La place du membre qui a enregistré la partie et celles
+  que `PlayerConsent` permet pour le nouveau groupe restent confirmées. Une partie déjà passée à un autre groupe reste
+  telle quelle.
+- `PlayLog::confirm()` prend la version de la partie montrée au membre, et lève `PlayConflict` quand la partie n'y est
+  plus : une confirmation pouvait valoir pour un groupe donné à la partie après que le membre l'a lue.
+- Un accord donné d'avance valait pour tous les groupes : un membre qui avait accepté les parties d'un groupe était
+  nommé à n'importe quel autre. Il vaut maintenant pour le groupe sur lequel `PlayerConsent` est interrogé.
+
+### Modifié
+
+- **Rupture :** `Contract\PlayerConsent::allows()` prend un troisième argument, `?string $group` : le groupe de la
+  partie, ou null quand elle n'en a pas. `PlayLog` le donne quand il enregistre une partie et à chaque correction.
+
+### Corrigé
+
+- La documentation garde une seule partie quand `tilttek/game-night` envoie deux fois la même : son adaptateur lit
+  `PlayedGame::$id`, nouveau dans la 0.2.0-alpha.
 
 ## 0.2.1-alpha - 2026-12-26
 

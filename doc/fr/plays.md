@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=ae807b814d98ded37cc301d7df03f3e5421847fdd91005095257bc512314c88e -->
+<!-- phil-dev source-sha256=c365f630cea25187aa473dff62d668aee38148171d67b3dd8e29afe985a75dc2 -->
 # Parties
 
 ## Une partie
@@ -62,12 +62,19 @@ l'appelant :
 
 - la place du membre qui enregistre la partie est confirmée aussitôt ;
 - la place d'un autre membre est confirmée quand le `Contract\PlayerConsent` de l'application dit que ce membre a
-  accepté d'avance d'être lié aux parties du membre qui l'enregistre, et attend sa confirmation sinon ;
+  accepté d'avance d'être lié aux parties que le membre qui l'enregistre note dans ce groupe, ou sans groupe, et attend
+  sa confirmation sinon ;
 - une correction garde les places confirmées auparavant, et traite un membre qu'elle ajoute comme à l'enregistrement ;
+- une correction qui donne la partie à un groupe, ou à un autre, traite chaque membre comme à l'enregistrement : une
+  place confirmée auparavant attend de nouveau, sauf si le membre a accepté ce groupe d'avance, puisque ce groupe lirait
+  son nom. Retirer le groupe garde les places confirmées ;
 - une correction ne nomme jamais un membre qui a refusé sa place dans la partie, quel que soit le consentement : elle
   est refusée tant que ce membre n'a pas levé son refus.
 
-`PlayLog::confirm()` confirme la place du membre lui-même ; la confirmer de nouveau ne change rien. `PlayLog::decline()`
+`PlayLog::confirm()` confirme la place du membre lui-même ; la confirmer de nouveau ne change rien. Donnez-lui la
+version de la partie montrée au membre, `Play::$version` : une partie changée depuis, qu'un autre groupe lit peut-être,
+lève `PlayConflict`, et la place attend toujours. Sans version, la partie est confirmée telle qu'elle est gardée.
+`PlayLog::decline()`
 la rend anonyme, qu'elle ait été confirmée ou non : son score et sa victoire restent, de sorte que la partie se lit
 toujours de la même façon, et elle ne compte plus pour le membre. La partie garde le membre dans `Play::$declined`, la
 liste de la correction n'étant jamais lue, de sorte que le membre qui l'a enregistrée ne peut pas le lier de nouveau.

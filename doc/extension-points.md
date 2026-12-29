@@ -34,9 +34,11 @@ them again.
 ## The consent
 
 `Contract\PlayerConsent::allows()` says whether a member agreed beforehand to be linked to the plays another member
-records: they are friends, they joined a group whose plays link its members, or a setting of their account says so.
-It is asked for each seat of another member, when a play is recorded or a correction adds the member. Without a
-consent, every seat of another member waits for that member to confirm it.
+records in a group: they are friends, they joined a group whose plays link its members, or a setting of their account
+says so. It is asked for each seat of another member when the play is recorded, and at each correction for those still
+waiting, or for all of them when the play goes to another group. It receives the group of the play, or null when the
+play has none. Answer for that group only: it reads the member's name. A seat it does not allow for the new group waits
+again. Without a consent, every seat of another member waits for that member to confirm it.
 
 ## The observer and its events
 
@@ -48,8 +50,8 @@ consent, every seat of another member waits for that member to confirm it.
 | `Event\PlayCorrected` | The member who recorded a play corrected it. | the member who recorded it |
 | `Event\PlayDeleted` | The member who recorded a play deleted it, or they were forgotten. | the member who recorded it |
 | `Event\SeatLinked` | A member's seat was confirmed — by them, by their consent, or as the member who recorded it. | the member |
-| `Event\SeatPending` | A member was given a seat they have not confirmed: the moment to ask them. | the member |
-| `Event\SeatUnlinked` | A member's confirmed seat no longer counts for them: declined, taken off by a correction, or its play deleted. | the member |
+| `Event\SeatPending` | A member was given a seat they have not confirmed, or the seat they confirmed waits again because another group reads the play: the moment to ask them. | the member |
+| `Event\SeatUnlinked` | A member's confirmed seat no longer counts for them: declined, taken off by a correction, waiting again because another group reads the play, or its play deleted. | the member |
 
 Every event implements `Event\PlayEvent`, whose `play` and `game` are identifiers. The fact of the play comes first,
 then the seats linked, waiting and unlinked, each in the order of the seats. An application sends a message from
@@ -97,6 +99,9 @@ the night, the table, the game, the members, the guests as a number, the moment 
 use Override;
 use Tilttek\GameNight\Contract\PlayJournal;
 use Tilttek\GameNight\PlayedGame;
+use Tilttek\PlayLog\Exception\PlayConflict;
+use Tilttek\PlayLog\Exception\PlayNotFound;
+use Tilttek\PlayLog\Exception\PlayRefused;
 use Tilttek\PlayLog\Play;
 use Tilttek\PlayLog\PlayLog;
 use Tilttek\PlayLog\Seat;
@@ -110,14 +115,25 @@ final readonly class NightPlayJournal implements PlayJournal
     #[Override]
     public function record(PlayedGame $play): void
     {
-        $this->log->record(new Play(
-            'night-'.hash('xxh128', implode('|', [$play->night, $play->table, $play->game, $play->playedAt->format('U.u')])),
-            $play->game,
-            $play->players[0],
-            [...Seat::members($play->players), ...Seat::guests($play->guests)],
-            playedAt: $play->playedAt,
-            minutes: $play->minutes,
-        ));
+        $id = $play->id ?? 'night-'.hash('xxh128', implode('|', [$play->night, $play->table, $play->game, $play->playedAt->format('U.u')]));
+
+        try {
+            $this->log->record(new Play(
+                $id,
+                $play->game,
+                $play->players[0],
+                [...Seat::members($play->players), ...Seat::guests($play->guests)],
+                playedAt: $play->playedAt,
+                minutes: $play->minutes,
+            ));
+        } catch (PlayConflict|PlayRefused $refusal) {
+            // Sent twice, the play is in the log already; any other refusal stays one.
+            try {
+                $this->log->play($id);
+            } catch (PlayNotFound) {
+                throw $refusal;
+            }
+        }
     }
 }
 ```
@@ -126,9 +142,10 @@ Both libraries take the identifiers of the catalogue for the games and members w
 `PlayedGame` — 30 seats, 1 to 1440 minutes — hold within those of a `Play`: the values pass as they are. The guests
 become anonymous seats. The adapter decides who records the play — here the first member of the table, whose seat is
 linked at once; the others confirm theirs, or are linked by the consent, since a night they attended is the kind of
-agreement a `PlayerConsent` may read — and which group it belongs to, when the application keeps the group of a night.
-The identifier made from the night, the table, the game and the moment gives a play recorded twice the same
-identifier, which the log refuses with `PlayRefused`.
+agreement a `PlayerConsent` may read, for the group of the play — and which group it belongs to, when the application
+keeps the group of a night.
+A `PlayedGame` with an `id`, as the form of `tilttek/game-night-bundle` sends, is logged under it: sent twice, the play
+stays one. Without an `id`, the identifier is made from the night, the table, the game and the moment.
 
 ## The catalogue's play history
 

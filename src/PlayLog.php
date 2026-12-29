@@ -28,9 +28,10 @@ use Tilttek\PlayLog\Internal\Identifier;
  * each fact once. It keeps no state between calls: everything is in the store.
  *
  * A seat of the member who records the play is confirmed at once; the seat of another member is confirmed when the
- * application's consent allows it, and waits for that member otherwise. The confirmation the caller gives a seat is
+ * application's consent allows it for the group of the play, and waits for that member otherwise. The confirmation the caller gives a seat is
  * never read. A member who declines their seat is kept as having declined it: no correction names them again in that
- * play, whatever the consent, until they lift their refusal.
+ * play, whatever the consent, until they lift their refusal. A correction that gives the play to another group makes the
+ * seats confirmed before wait again: a member agrees to who reads their name.
  */
 final readonly class PlayLog
 {
@@ -93,8 +94,9 @@ final readonly class PlayLog
     }
 
     /**
-     * Replaces a play with its correction, made on the version read. The seats the members confirmed stay confirmed,
-     * and the refusals are those of the play kept: the correction's own are not read.
+     * Replaces a play with its correction, made on the version read. The seats the members confirmed stay confirmed
+     * unless another group reads the play from now on: they then wait again, but for the recorder's and those the
+     * consent allows for that group. The refusals are those of the play kept: the correction's own are not read.
      *
      * @throws InvalidPlay   when the member is not an identifier
      * @throws PlayNotFound  when no play has the identifier
@@ -142,18 +144,25 @@ final readonly class PlayLog
     /**
      * The member confirms their seat: the play counts for them. Confirming it again changes nothing.
      *
+     * @param int|null $version the version of the play the member was shown, so that they do not agree to another
+     *                          group than the one they read; null confirms the play as it is kept now
+     *
      * @throws InvalidPlay  when the member is not an identifier
      * @throws PlayNotFound when no play has the identifier
      * @throws PlayRefused  when the member holds no seat of the play
-     * @throws PlayConflict when the play changed meanwhile
+     * @throws PlayConflict when the play is no longer at that version, or changed meanwhile
      */
-    public function confirm(string $id, string $member): Play
+    public function confirm(string $id, string $member, ?int $version = null): Play
     {
         $before = $this->play($id);
         $seat = $this->seatOf($before, $member);
 
         if ($seat->confirmed) {
             return $before;
+        }
+
+        if (null !== $version && $version !== $before->version) {
+            throw PlayConflict::changed($id);
         }
 
         return $this->keep($before, $this->replaced($before, $member, $seat->withConfirmed(true)), false);
@@ -267,18 +276,19 @@ final readonly class PlayLog
 
     /**
      * The play whose seats are confirmed as the log decides: the recorder's at once, those confirmed before, and
-     * those the consent allows.
+     * those the consent allows for its group. A confirmation holds for the group the play had, or for no group any more.
      */
     private function linked(Play $play, ?Play $before): Play
     {
         $seats = [];
+        $sameReaders = null === $play->group || $play->group === $before?->group;
 
         foreach ($play->seats as $seat) {
             $member = $seat->member;
             $seats[] = null === $member ? $seat : $seat->withConfirmed(
                 $member === $play->recordedBy
-                || true === $before?->seat($member)?->confirmed
-                || true === $this->consent?->allows($member, $play->recordedBy),
+                || ($sameReaders && true === $before?->seat($member)?->confirmed)
+                || true === $this->consent?->allows($member, $play->recordedBy, $play->group),
             );
         }
 
